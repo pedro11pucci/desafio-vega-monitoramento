@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#f3f5f2">
+	<title>Vega | Operação de Estoque</title>
+	<style>
+		:root {
+			color-scheme: light;
+			--paper: #f3f5f2;
+			--surface: #ffffff;
+			--ink: #17231e;
+			--muted: #68756f;
+			--line: #dce3dd;
+			--green: #17684d;
+			--green-dark: #104c38;
+			--green-soft: #e4f0e9;
+			--orange: #da653e;
+			--orange-soft: #f8e9e2;
+			--yellow: #e2b64b;
+			--shadow: 0 12px 30px rgba(21, 43, 32, .055);
+			--sans: "Avenir Next", Avenir, "Trebuchet MS", sans-serif;
+			--mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+		}
+
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-width: 320px;
+			color: var(--ink);
+			background: var(--paper);
+			font-family: var(--sans);
+			font-size: 14px;
+		}
+		button, input, select { font: inherit; }
+		button, a, input, select { -webkit-tap-highlight-color: transparent; }
+		button { cursor: pointer; }
+		.layout { min-height: 100vh; display: grid; grid-template-columns: 228px minmax(0, 1fr); }
+		.sidebar {
+			background: var(--green-dark);
+			color: #f4f7f3;
+			padding: 25px 17px 20px;
+			display: flex;
+			flex-direction: column;
+			min-height: 100vh;
+		}
+		.brand { display: flex; align-items: center; gap: 11px; padding: 0 9px 31px; }
+		.brand-mark {
+			width: 35px; height: 35px; display: grid; place-items: center;
+			color: var(--green-dark); background: #e5ba58; font-weight: 900;
+			border-radius: 2px; font-size: 16px;
+		}
+		.brand-name { font-size: 15px; font-weight: 800; letter-spacing: .04em; }
+		.brand-sub { display: block; color: #afc8bb; font: 10px var(--mono); margin-top: 3px; }
+		.nav-label { color: #95b3a4; font: 10px var(--mono); text-transform: uppercase; padding: 0 10px; margin: 5px 0 10px; }
+		.nav { display: grid; gap: 4px; }
+		.nav a {
+			color: #cfddd5; text-decoration: none; padding: 11px 10px; border-radius: 3px;
+			display: flex; gap: 11px; align-items: center; font-size: 13px;
+		}
+		.nav a:hover, .nav a.active { color: white; background: rgba(255,255,255,.11); }
+		.nav-index { color: #91b3a1; font: 11px var(--mono); width: 19px; }
+		.side-spacer { flex: 1; }
+		.side-note { padding: 14px 10px 0; border-top: 1px solid rgba(255,255,255,.17); color: #b7ccc0; font-size: 11px; line-height: 1.6; }
+		.side-note strong { color: white; display: block; font-size: 12px; margin-bottom: 4px; }
+		main { min-width: 0; padding: 0 36px 48px; }
+		.topbar { height: 67px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); gap: 16px; }
+		.crumb { color: var(--muted); font-size: 12px; }
+		.top-actions { display: flex; align-items: center; gap: 13px; }
+		.api-state { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+		.dot { width: 7px; height: 7px; border-radius: 50%; background: #a3aaa5; }
+		.dot.online { background: #258257; box-shadow: 0 0 0 3px #dceee4; }
+		.dot.offline { background: var(--orange); box-shadow: 0 0 0 3px #f7e1d8; }
+		.api-base { width: 176px; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 7px 2px; color: var(--muted); font: 11px var(--mono); outline: none; }
+		.api-base:focus { border-color: var(--green); color: var(--ink); }
+		.icon-button { width: 35px; height: 35px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 3px; }
+		.icon-button:hover { border-color: var(--green); color: var(--green); }
+		.page-heading { padding: 28px 0 22px; display: flex; align-items: end; justify-content: space-between; gap: 18px; }
+		.eyebrow { color: var(--green); text-transform: uppercase; font: 10px var(--mono); letter-spacing: .08em; margin-bottom: 9px; }
+		h1 { font-size: clamp(25px, 3vw, 36px); letter-spacing: 0; line-height: 1.05; margin: 0; font-weight: 750; }
+		.heading-copy { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+		.date-stamp { color: var(--muted); font: 11px var(--mono); white-space: nowrap; padding-bottom: 4px; }
+		.notice { display: none; margin-bottom: 17px; padding: 11px 14px; border-left: 3px solid var(--orange); background: var(--orange-soft); color: #733c2a; font-size: 12px; }
+		.notice.show { display: block; }
+		.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+		.metric { min-height: 105px; padding: 17px 20px 15px; border-right: 1px solid var(--line); }
+		.metric:last-child { border-right: 0; }
+		.metric-label { color: var(--muted); font-size: 11px; }
+		.metric-value { font-size: 27px; font-weight: 750; letter-spacing: 0; margin-top: 10px; line-height: 1; }
+		.metric-unit { color: var(--muted); font: 10px var(--mono); margin-left: 5px; }
+		.overview-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(290px, .75fr); gap: 19px; margin-top: 21px; }
+		.panel { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); min-width: 0; }
+		.panel-head { min-height: 55px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 17px; border-bottom: 1px solid var(--line); }
+		h2 { font-size: 14px; margin: 0; font-weight: 750; }
+		.panel-kicker { color: var(--muted); font: 10px var(--mono); }
+		.text-link { border: 0; padding: 4px 0; background: transparent; color: var(--green); font-size: 11px; font-weight: 700; }
+		.table-wrap { overflow-x: auto; }
+		table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+		th { color: var(--muted); background: #f8faf8; text-transform: uppercase; font: 9px var(--mono); letter-spacing: .04em; padding: 10px 15px; }
+		td { padding: 12px 15px; border-top: 1px solid #edf0ed; font-size: 12px; }
+		tbody tr:hover { background: #f9fbf9; }
+		.stock-name { font-weight: 750; }
+		.subtle { color: var(--muted); }
+		.quantity { font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+		.type-tag { display: inline-flex; align-items: center; gap: 6px; color: var(--green-dark); background: var(--green-soft); padding: 4px 7px; font-size: 10px; border-radius: 2px; }
+		.type-tag.empty { color: #65716a; background: #edf0ed; }
+		.type-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+		.type-tag.empty .type-dot { background: #909a93; }
+		.volume-list { padding: 7px 17px 13px; }
+		.volume-row { padding: 13px 0 11px; border-bottom: 1px solid #edf0ed; }
+		.volume-row:last-child { border-bottom: 0; }
+		.volume-meta { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+		.volume-type { font-size: 12px; font-weight: 700; }
+		.volume-total { font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+		.bar-track { height: 5px; background: #edf1ed; margin-top: 9px; overflow: hidden; }
+		.bar-fill { height: 100%; background: var(--green); transition: width .35s ease; }
+		.volume-row:nth-child(2) .bar-fill { background: var(--orange); }
+		.volume-row:nth-child(3) .bar-fill { background: #d0a63d; }
+		.section { margin-top: 27px; scroll-margin-top: 18px; }
+		.section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+		.section-title { font-size: 18px; font-weight: 750; margin: 0; }
+		.section-description { color: var(--muted); font-size: 11px; margin-top: 5px; }
+		.operations-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+		.form-panel { padding: 18px; }
+		.form-title { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 19px; }
+		.form-mark { width: 28px; height: 28px; flex: 0 0 28px; display: grid; place-items: center; font: 13px var(--mono); border-radius: 2px; }
+		.form-mark.in { color: var(--green); background: var(--green-soft); }
+		.form-mark.out { color: var(--orange); background: var(--orange-soft); }
+		.form-title h3 { margin: 1px 0 4px; font-size: 13px; }
+		.form-title p { margin: 0; color: var(--muted); font-size: 10px; }
+		.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+		.field { min-width: 0; display: grid; gap: 6px; }
+		.field.full { grid-column: 1 / -1; }
+		label { color: #56645c; font-size: 10px; font-weight: 700; }
+		input, select { width: 100%; min-width: 0; height: 37px; border: 1px solid var(--line); border-radius: 2px; background: #fff; padding: 0 10px; color: var(--ink); outline: none; font-size: 12px; }
+		input:focus, select:focus { border-color: var(--green); box-shadow: 0 0 0 2px rgba(23,104,77,.09); }
+		input::placeholder { color: #a1aaa4; }
+		.primary-button { width: 100%; min-height: 39px; border: 0; border-radius: 2px; color: white; background: var(--green); font-size: 11px; font-weight: 750; margin-top: 15px; }
+		.primary-button:hover { background: var(--green-dark); }
+		.primary-button.sale { background: var(--orange); }
+		.primary-button.sale:hover { background: #bd4f2d; }
+		.primary-button:disabled { opacity: .6; cursor: wait; }
+		.field-hint { color: var(--muted); font: 10px var(--mono); min-height: 12px; }
+		.ledger-controls { display: flex; align-items: center; gap: 8px; }
+		.ledger-controls select { width: auto; min-width: 112px; height: 32px; font-size: 10px; }
+		.lookup-row { display: grid; grid-template-columns: minmax(150px, 1fr) auto; gap: 9px; max-width: 470px; }
+		.lookup-result { margin-top: 13px; color: var(--muted); font-size: 12px; min-height: 17px; }
+		.lookup-result strong { color: var(--ink); }
+		.operation-pill { display: inline-block; font-size: 9px; font-weight: 800; padding: 4px 6px; border-radius: 2px; }
+		.operation-pill.input { color: var(--green-dark); background: var(--green-soft); }
+		.operation-pill.output { color: #9e482d; background: var(--orange-soft); }
+		.empty-state { color: var(--muted); text-align: center; padding: 30px 14px; font-size: 12px; }
+		.ledger-footer { padding: 10px 15px; color: var(--muted); font: 10px var(--mono); border-top: 1px solid var(--line); }
+		.toast { position: fixed; right: 24px; bottom: 24px; z-index: 20; max-width: min(390px, calc(100vw - 32px)); padding: 13px 16px; color: white; background: var(--green-dark); box-shadow: var(--shadow); font-size: 12px; opacity: 0; transform: translateY(10px); pointer-events: none; transition: .2s ease; }
+		.toast.show { opacity: 1; transform: translateY(0); }
+		.toast.error { background: #9e482d; }
+		.loading { color: var(--muted); padding: 19px 15px; font-size: 11px; }
+		@media (max-width: 1040px) {
+			main { padding-inline: 23px; }
+			.layout { grid-template-columns: 195px minmax(0, 1fr); }
+			.overview-grid { grid-template-columns: minmax(0, 1.2fr) minmax(250px, .8fr); }
+			.metric { padding-inline: 14px; }
+		}
+		@media (max-width: 780px) {
+			.layout { display: block; }
+			.sidebar { min-height: 0; padding: 12px 15px; flex-direction: row; align-items: center; gap: 14px; }
+			.brand { padding: 0; flex: 0 0 auto; }
+			.brand-mark { width: 31px; height: 31px; }
+			.nav-label, .side-spacer, .side-note { display: none; }
+			.nav { display: flex; gap: 2px; overflow-x: auto; }
+			.nav a { padding: 9px; white-space: nowrap; font-size: 11px; }
+			.nav-index { display: none; }
+			main { padding: 0 17px 32px; }
+			.topbar { height: 57px; }
+			.api-base { width: 130px; }
+			.api-state span:last-child { display: none; }
+			.overview-grid { grid-template-columns: 1fr; }
+			.operations-grid { grid-template-columns: 1fr; }
+			.metrics { grid-template-columns: 1fr 1fr; }
+			.metric:nth-child(2) { border-right: 0; }
+			.metric:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+			.metric { min-height: 91px; }
+		}
+		@media (max-width: 480px) {
+			.topbar { align-items: center; }
+			.crumb { display: none; }
+			.top-actions { margin-left: auto; }
+			.api-base { width: 118px; font-size: 9px; }
+			.page-heading { display: block; padding-top: 22px; }
+			.date-stamp { margin-top: 13px; }
+			.metric-value { font-size: 23px; }
+			.metric { padding: 14px 12px; }
+			.section-heading { align-items: flex-start; flex-direction: column; }
+			.ledger-controls { width: 100%; }
+			.ledger-controls select { flex: 1; }
+			.form-panel { padding: 15px 13px; }
+			.form-grid { gap: 10px; }
+			.lookup-row { grid-template-columns: minmax(0, 1fr) auto; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+	</style>
+</head>
+<body>
+	<div class="layout">
+		<aside class="sidebar">
+			<div class="brand">
+				<div class="brand-mark">V</div>
+				<div><span class="brand-name">VEGA</span><span class="brand-sub">CONTROLE DE ESTOQUE</span></div>
+			</div>
+			<div class="nav-label">Operação</div>
+			<nav class="nav" aria-label="Navegação principal">
+				<a class="active" href="#overview"><span class="nav-index">01</span> Visão geral</a>
+				<a href="#operations"><span class="nav-index">02</span> Movimentar</a>
+				<a href="#ledger"><span class="nav-index">03</span> Movimentações</a>
+				<a href="#lookup"><span class="nav-index">04</span> Consultar ingrediente</a>
+			</nav>
+			<div class="side-spacer"></div>
+			<div class="side-note"><strong>Armazenagem consciente</strong>Capacidades e tipos são validados pela API antes de cada operação.</div>
+		</aside>
+
+		<main>
+			<div class="topbar">
+				<div class="crumb">Vega <span class="subtle">/</span> Operação diária</div>
+				<div class="top-actions">
+					<label class="api-state" for="api-base"><i id="api-dot" class="dot"></i><span id="api-label">API não verificada</span></label>
+					<input id="api-base" class="api-base" aria-label="Endereço base da API" value="http://localhost:8080" spellcheck="false">
+					<button class="icon-button" id="refresh-button" type="button" title="Atualizar dados" aria-label="Atualizar dados">↻</button>
+				</div>
+			</div>
+
+			<section id="overview">
+				<header class="page-heading">
+					<div>
+						<div class="eyebrow">Painel operacional / 01</div>
+						<h1>Armazéns em equilíbrio.</h1>
+						<p class="heading-copy">Visão do volume, entradas e saídas em tempo real.</p>
+					</div>
+					<div id="today-label" class="date-stamp"></div>
+				</header>
+				<div id="global-notice" class="notice" role="status"></div>
+
+				<div class="metrics" aria-label="Indicadores do estoque">
+					<div class="metric"><div class="metric-label">Volume armazenado</div><div class="metric-value" id="metric-volume">--<span class="metric-unit">total</span></div></div>
+					<div class="metric"><div class="metric-label">Armazéns ocupados</div><div class="metric-value" id="metric-active">--<span class="metric-unit">de 5</span></div></div>
+					<div class="metric"><div class="metric-label">Movimentações</div><div class="metric-value" id="metric-movements">--</div></div>
+					<div class="metric"><div class="metric-label">Armazéns cadastrados</div><div class="metric-value" id="metric-stocks">--</div></div>
+				</div>
+
+				<div class="overview-grid">
+					<section class="panel" aria-labelledby="stock-heading">
+						<div class="panel-head"><div><h2 id="stock-heading">Armazéns</h2><div class="panel-kicker">SALDO ATUAL POR LOCAL</div></div><button class="text-link" type="button" data-refresh>Atualizar lista ↗</button></div>
+						<div class="table-wrap">
+							<table>
+								<thead><tr><th>Armazém</th><th>Tipo</th><th>Quantidade</th><th>Última troca</th></tr></thead>
+								<tbody id="stock-table"><tr><td colspan="4" class="loading">Buscando armazéns...</td></tr></tbody>
+							</table>
+						</div>
+					</section>
+					<section class="panel" aria-labelledby="volume-heading">
+						<div class="panel-head"><div><h2 id="volume-heading">Volume por tipo</h2><div class="panel-kicker">ENTRADAS MENOS SAÍDAS</div></div></div>
+						<div id="volume-list" class="volume-list"><div class="loading">Calculando volumes...</div></div>
+					</section>
+				</div>
+			</section>
+
+			<section class="section" id="operations">
+				<div class="section-heading">
+					<div><div class="eyebrow">Execução / 02</div><h2 class="section-title">Movimentar estoque</h2><div class="section-description">As quantidades disponíveis são consultadas antes da entrada e validadas no envio.</div></div>
+				</div>
+				<div class="operations-grid">
+					<form class="panel form-panel" id="entry-form">
+						<div class="form-title"><div class="form-mark in">↓</div><div><h3>Registrar entrada</h3><p>Adicionar ingrediente a um armazém compatível</p></div></div>
+						<div class="form-grid">
+							<div class="field full"><label for="entry-name">Nome do ingrediente</label><input id="entry-name" name="name" placeholder="Ex.: Farinha de trigo" required maxlength="100"></div>
+							<div class="field"><label for="entry-type">Tipo</label><select id="entry-type" name="type" required><option value="">Selecione</option><option value="DRY">Seco · 600</option><option value="LIQUID">Líquido · 500</option><option value="REFRIGERATED">Refrigerado · 400</option></select></div>
+							<div class="field"><label for="entry-quantity">Quantidade</label><input id="entry-quantity" name="quantity" type="number" min="0.001" step="any" placeholder="0,000" required></div>
+							<div class="field full"><label for="entry-stock">Armazém compatível</label><select id="entry-stock" name="stockId" required disabled><option value="">Informe tipo e quantidade primeiro</option></select><div id="entry-stock-hint" class="field-hint"></div></div>
+							<div class="field full"><label for="entry-responsible">Responsável</label><input id="entry-responsible" name="responsible" placeholder="Nome de quem está registrando" required maxlength="100"></div>
+						</div>
+						<button class="primary-button" type="submit">Confirmar entrada</button>
+					</form>
+
+					<form class="panel form-panel" id="sale-form">
+						<div class="form-title"><div class="form-mark out">↑</div><div><h3>Registrar saída</h3><p>Retirada FIFO do armazém selecionado</p></div></div>
+						<div class="form-grid">
+							<div class="field full"><label for="sale-stock">Armazém com saldo</label><select id="sale-stock" name="stockId" required><option value="">Buscando saldo...</option></select><div id="sale-stock-hint" class="field-hint">A saída é registrada como venda na API.</div></div>
+							<div class="field full"><label for="sale-quantity">Quantidade a retirar</label><input id="sale-quantity" name="quantity" type="number" min="0.001" step="any" placeholder="0,000" required></div>
+						</div>
+						<button class="primary-button sale" type="submit">Confirmar saída</button>
+					</form>
+				</div>
+			</section>
+
+			<section class="section" id="lookup">
+				<div class="panel form-panel">
+					<div class="section-heading">
+						<div><div class="eyebrow">Consulta / 03</div><h2 class="section-title">Ingrediente por ID</h2><div class="section-description">Consulte o saldo total armazenado para um ingrediente.</div></div>
+					</div>
+					<form id="lookup-form" class="lookup-row">
+						<input id="lookup-id" type="number" min="1" step="1" placeholder="ID do ingrediente" aria-label="ID do ingrediente" required>
+						<button class="primary-button" type="submit" style="width:auto; min-width:118px; margin:0">Consultar</button>
+					</form>
+					<div id="lookup-result" class="lookup-result" aria-live="polite"></div>
+				</div>
+			</section>
+
+			<section class="section" id="ledger">
+				<div class="section-heading">
+					<div><div class="eyebrow">Auditoria / 04</div><h2 class="section-title">Movimentações recentes</h2><div class="section-description">Histórico completo de entradas e saídas registradas.</div></div>
+					<div class="ledger-controls">
+						<select id="movement-sort" aria-label="Ordenar movimentações"><option value="date">Data</option><option value="stock">Armazém</option></select>
+						<select id="movement-order" aria-label="Ordem"><option value="desc">Mais recentes</option><option value="asc">Mais antigas</option></select>
+					</div>
+				</div>
+				<section class="panel">
+					<div class="table-wrap">
+						<table>
+							<thead><tr><th>Data e hora</th><th>Operação</th><th>Ingrediente</th><th>Armazém</th><th>Quantidade</th><th>Responsável</th></tr></thead>
+							<tbody id="movement-table"><tr><td colspan="6" class="loading">Carregando movimentações...</td></tr></tbody>
+						</table>
+					</div>
+					<div class="ledger-footer" id="movement-count">-- registros</div>
+				</section>
+			</section>
+		</main>
+	</div>
+	<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+	<script>
+		(() => {
+			const labels = { DRY: "Seco", LIQUID: "Líquido", REFRIGERATED: "Refrigerado" };
+			const state = { stocks: [], saleStocks: [], volumes: [], movements: [], toastTimer: null, entryRequest: 0 };
+			const byId = (id) => document.getElementById(id);
+			const apiBase = byId("api-base");
+			const dateFormatter = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+			const quantityFormatter = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+
+			function escapeHtml(value) {
+				return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+					"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+				})[character]);
+			}
+
+			function formatQuantity(value) {
+				return quantityFormatter.format(Number(value) || 0);
+			}
+
+			function formatDate(value) {
+				if (!value) return "—";
+				const date = new Date(value);
+				return Number.isNaN(date.getTime()) ? "—" : dateFormatter.format(date);
+			}
+
+			function typeLabel(type) {
+				return labels[type] || "Sem tipo";
+			}
+
+			function baseUrl() {
+				return apiBase.value.trim().replace(/\/+$/, "");
+			}
+
+			async function api(path, options = {}) {
+				const response = await fetch(`${baseUrl()}${path}`, {
+					...options,
+					headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+				});
+				const text = await response.text();
+				let payload = null;
+				if (text) {
+					try { payload = JSON.parse(text); } catch { payload = text; }
+				}
+				if (!response.ok) {
+					const message = payload && typeof payload === "object"
+						? payload.error || payload.message || `Erro HTTP ${response.status}`
+						: payload || `Erro HTTP ${response.status}`;
+					const error = new Error(message);
+					error.status = response.status;
+					throw error;
+				}
+				return payload;
+			}
+
+			function showToast(message, isError = false) {
+				const toast = byId("toast");
+				toast.textContent = message;
+				toast.classList.toggle("error", isError);
+				toast.classList.add("show");
+				clearTimeout(state.toastTimer);
+				state.toastTimer = setTimeout(() => toast.classList.remove("show"), 3600);
+			}
+
+			function setApiStatus(online, text) {
+				byId("api-dot").className = `dot ${online ? "online" : "offline"}`;
+				byId("api-label").textContent = text;
+			}
+
+			function renderStocks() {
+				const saleById = new Map(state.saleStocks.map((stock) => [stock.id, stock]));
+				const rows = state.stocks.map((stock) => {
+					const saleStock = saleById.get(stock.id);
+					const quantity = saleStock?.availableQuantity || 0;
+					const tagClass = stock.type ? "type-tag" : "type-tag empty";
+					return `<tr>
+						<td><span class="stock-name">${escapeHtml(stock.name)}</span><div class="subtle" style="font:9px var(--mono); margin-top:3px">ID ${escapeHtml(stock.id)}</div></td>
+						<td><span class="${tagClass}"><i class="type-dot"></i>${escapeHtml(typeLabel(stock.type))}</span></td>
+						<td class="quantity">${formatQuantity(quantity)}</td>
+						<td class="subtle">${formatDate(stock.lastTypeChange)}</td>
+					</tr>`;
+				}).join("");
+				byId("stock-table").innerHTML = rows || '<tr><td colspan="4" class="empty-state">Nenhum armazém retornado pela API.</td></tr>';
+			}
+
+			function renderVolumes() {
+				const volumes = state.volumes || [];
+				const max = Math.max(1, ...volumes.map((item) => Number(item.totalQuantity) || 0));
+				byId("volume-list").innerHTML = volumes.length ? volumes.map((item) => {
+					const type = ({ SECO: "DRY", LIQUIDO: "LIQUID", REFRIGERADO: "REFRIGERATED" })[String(item.type).toUpperCase()] || item.type;
+					const width = Math.max(0, Math.min(100, (Number(item.totalQuantity) || 0) / max * 100));
+					return `<div class="volume-row">
+						<div class="volume-meta"><span class="volume-type">${escapeHtml(labels[type] || item.type)}</span><span class="volume-total">${formatQuantity(item.totalQuantity)}</span></div>
+						<div class="bar-track"><div class="bar-fill" style="width:${width}%"></div></div>
+					</div>`;
+				}).join("") : '<div class="empty-state">Volume não disponível.</div>';
+			}
+
+			function renderMovements() {
+				const rows = state.movements.map((movement) => {
+					const operation = movement.operationType === "INPUT" ? "Entrada" : "Saída";
+					const operationClass = movement.operationType === "INPUT" ? "input" : "output";
+					return `<tr>
+						<td>${formatDate(movement.occurredAt)}</td>
+						<td><span class="operation-pill ${operationClass}">${operation}</span></td>
+						<td><strong>${escapeHtml(movement.ingredientName)}</strong><div class="subtle" style="font-size:10px">${escapeHtml(typeLabel(movement.ingredientType))}</div></td>
+						<td>${escapeHtml(movement.stockName)}</td>
+						<td class="quantity">${formatQuantity(movement.quantity)}</td>
+						<td>${escapeHtml(movement.responsible || "—")}</td>
+					</tr>`;
+				}).join("");
+				byId("movement-table").innerHTML = rows || '<tr><td colspan="6" class="empty-state">Nenhuma movimentação registrada.</td></tr>';
+				byId("movement-count").textContent = `${state.movements.length} ${state.movements.length === 1 ? "registro" : "registros"}`;
+			}
+
+			function renderMetrics() {
+				const volume = state.volumes.reduce((sum, item) => sum + (Number(item.totalQuantity) || 0), 0);
+				byId("metric-volume").innerHTML = `${formatQuantity(volume)}<span class="metric-unit">total</span>`;
+				byId("metric-active").innerHTML = `${state.saleStocks.length}<span class="metric-unit">de ${state.stocks.length}</span>`;
+				byId("metric-movements").textContent = state.movements.length;
+				byId("metric-stocks").textContent = state.stocks.length;
+			}
+
+			function fillSaleStockSelect() {
+				const select = byId("sale-stock");
+				const previous = select.value;
+				select.innerHTML = state.saleStocks.length
+					? `<option value="">Selecione um armazém</option>${state.saleStocks.map((stock) => `<option value="${escapeHtml(stock.id)}">${escapeHtml(stock.name)} · ${formatQuantity(stock.availableQuantity)} disponíveis</option>`).join("")}`
+					: '<option value="">Nenhum armazém com saldo</option>';
+				select.disabled = state.saleStocks.length === 0;
+				if (state.saleStocks.some((stock) => String(stock.id) === previous)) select.value = previous;
+			}
+
+			async function refreshEntryStocks() {
+				const requestId = ++state.entryRequest;
+				const type = byId("entry-type").value;
+				const quantity = Number(byId("entry-quantity").value);
+				const select = byId("entry-stock");
+				const hint = byId("entry-stock-hint");
+				if (!type || !Number.isFinite(quantity) || quantity <= 0) {
+					select.innerHTML = '<option value="">Informe tipo e quantidade primeiro</option>';
+					select.disabled = true;
+					hint.textContent = "";
+					return;
+				}
+				select.disabled = true;
+				select.innerHTML = '<option value="">Verificando capacidade...</option>';
+				try {
+					const params = new URLSearchParams({ quantidade: String(quantity), tipo: type });
+					const stocks = await api(`/stocks/available?${params}`);
+					if (requestId !== state.entryRequest) return;
+					select.innerHTML = stocks.length
+						? `<option value="">Selecione um armazém</option>${stocks.map((stock) => `<option value="${escapeHtml(stock.id)}">${escapeHtml(stock.name)}${stock.type ? ` · ${escapeHtml(typeLabel(stock.type))}` : " · vazio"}</option>`).join("")}`
+						: '<option value="">Nenhum armazém comporta essa entrada</option>';
+					select.disabled = stocks.length === 0;
+					hint.textContent = stocks.length ? `${stocks.length} armazém(ns) compatível(is)` : "Verifique o tipo, a quantidade e a capacidade disponível.";
+				} catch (error) {
+					if (requestId !== state.entryRequest) return;
+					select.innerHTML = '<option value="">Falha ao consultar disponibilidade</option>';
+					hint.textContent = error.message;
+				}
+			}
+
+			async function refreshMovements() {
+				const params = new URLSearchParams({ sortBy: byId("movement-sort").value, order: byId("movement-order").value });
+				state.movements = await api(`/movements?${params}`) || [];
+				renderMovements();
+			}
+
+			async function refreshAll() {
+				const notice = byId("global-notice");
+				notice.classList.remove("show");
+				byId("refresh-button").disabled = true;
+				setApiStatus(false, "Conectando...");
+				const results = await Promise.allSettled([
+					api("/stocks"),
+					api("/ingredients/volume"),
+					api("/stocks/available_for_sale"),
+					refreshMovements()
+				]);
+
+				let hasFailure = false;
+				if (results[0].status === "fulfilled") state.stocks = results[0].value || [];
+				else { state.stocks = []; hasFailure = true; }
+				if (results[1].status === "fulfilled") state.volumes = results[1].value || [];
+				else { state.volumes = []; hasFailure = true; }
+				if (results[2].status === "fulfilled") state.saleStocks = results[2].value || [];
+				else if (results[2].reason?.status === 404 && String(results[2].reason.message).includes("Nenhum armazém disponível para venda")) state.saleStocks = [];
+				else { state.saleStocks = []; hasFailure = true; }
+				if (results[3].status === "rejected") { state.movements = []; hasFailure = true; }
+
+				renderStocks();
+				renderVolumes();
+				fillSaleStockSelect();
+				renderMetrics();
+				setApiStatus(!hasFailure, hasFailure ? "API indisponível ou erro" : "API conectada");
+				if (hasFailure) {
+					notice.textContent = "Não foi possível carregar todos os dados. Confira o endereço da API e tente atualizar.";
+					notice.classList.add("show");
+				}
+				byId("refresh-button").disabled = false;
+			}
+
+			byId("entry-type").addEventListener("change", refreshEntryStocks);
+			byId("entry-quantity").addEventListener("input", refreshEntryStocks);
+			byId("refresh-button").addEventListener("click", refreshAll);
+			document.querySelectorAll("[data-refresh]").forEach((button) => button.addEventListener("click", refreshAll));
+			byId("api-base").addEventListener("change", () => {
+				localStorage.setItem("vega-api-base", baseUrl());
+				refreshAll();
+			});
+			byId("movement-sort").addEventListener("change", () => refreshMovements().catch((error) => showToast(error.message, true)));
+			byId("movement-order").addEventListener("change", () => refreshMovements().catch((error) => showToast(error.message, true)));
+
+			byId("entry-form").addEventListener("submit", async (event) => {
+				event.preventDefault();
+				const button = event.currentTarget.querySelector("button[type=submit]");
+				const request = {
+					name: byId("entry-name").value.trim(),
+					type: byId("entry-type").value,
+					quantity: Number(byId("entry-quantity").value),
+					stockId: Number(byId("entry-stock").value),
+					responsible: byId("entry-responsible").value.trim()
+				};
+				button.disabled = true;
+				try {
+					await api("/ingredients", { method: "POST", body: JSON.stringify(request) });
+					showToast("Entrada registrada.");
+					event.currentTarget.reset();
+					byId("entry-stock").innerHTML = '<option value="">Informe tipo e quantidade primeiro</option>';
+					byId("entry-stock").disabled = true;
+					byId("entry-stock-hint").textContent = "";
+					await refreshAll();
+				} catch (error) { showToast(error.message, true); }
+				finally { button.disabled = false; }
+			});
+
+			byId("sale-form").addEventListener("submit", async (event) => {
+				event.preventDefault();
+				const button = event.currentTarget.querySelector("button[type=submit]");
+				const stockId = byId("sale-stock").value;
+				const quantity = Number(byId("sale-quantity").value);
+				button.disabled = true;
+				try {
+					const params = new URLSearchParams({ quantity: String(quantity) });
+					await api(`/stocks/${encodeURIComponent(stockId)}/output?${params}`, { method: "POST" });
+					showToast("Saída registrada.");
+					byId("sale-quantity").value = "";
+					await refreshAll();
+				} catch (error) { showToast(error.message, true); }
+				finally { button.disabled = false; }
+			});
+
+			byId("lookup-form").addEventListener("submit", async (event) => {
+				event.preventDefault();
+				const result = byId("lookup-result");
+				result.textContent = "Consultando...";
+				try {
+					const ingredient = await api(`/ingredients/${encodeURIComponent(byId("lookup-id").value)}`);
+					result.innerHTML = `<strong>${escapeHtml(ingredient.name)}</strong> · ${escapeHtml(typeLabel(ingredient.type))} · ${formatQuantity(ingredient.quantity)} armazenado(s)`;
+				} catch (error) {
+					result.textContent = error.message;
+				}
+			});
+
+			const savedBase = localStorage.getItem("vega-api-base");
+			if (savedBase) apiBase.value = savedBase;
+			byId("today-label").textContent = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(new Date());
+			refreshAll();
+		})();
+	</script>
+</body>
+</html>
